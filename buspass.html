@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>BusPass Ultimate</title>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: #0f172a;
+  color: white;
+}
+
+header {
+  background: linear-gradient(90deg,#22c55e,#16a34a);
+  padding: 15px;
+  text-align: center;
+}
+
+.container { padding: 15px; }
+
+.card {
+  background: #1e293b;
+  padding: 15px;
+  border-radius: 15px;
+  margin-bottom: 10px;
+}
+
+button {
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  background: #22c55e;
+  color: white;
+  margin-top: 10px;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  margin-top: 5px;
+}
+
+.hidden { display:none; }
+
+</style>
+</head>
+
+<body>
+
+<header>🚌 BusPass Ultimate</header>
+
+<div class="container">
+
+<div id="login" class="card">
+  <h3>Login</h3>
+  <input id="user" placeholder="Usuario">
+  <input id="pass" type="password" placeholder="Contraseña">
+  <button onclick="login()">Entrar</button>
+</div>
+
+<div id="app" class="hidden">
+
+  <div class="card">
+    <h3>Saldo: $<span id="saldo"></span></h3>
+    <button onclick="recargar()">Recargar +$50</button>
+  </div>
+
+  <div class="card">
+    <button onclick="comprar()">Comprar boleto ($12)</button>
+    <canvas id="qr"></canvas>
+    <p id="estadoQR"></p>
+  </div>
+
+  <div class="card">
+    <h3>Historial</h3>
+    <ul id="historial"></ul>
+  </div>
+
+  <div class="card">
+    <h3>Modo Chofer</h3>
+    <button onclick="activarChofer()">Escanear QR</button>
+    <div id="reader"></div>
+  </div>
+
+</div>
+
+</div>
+
+<script>
+let saldo = localStorage.getItem("saldo") || 100;
+let historial = JSON.parse(localStorage.getItem("historial")) || [];
+let qrActivo = null;
+let expirado = true;
+
+document.getElementById("saldo").innerText = saldo;
+actualizarHistorial();
+
+function login(){
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+}
+
+function recargar(){
+  saldo = parseInt(saldo) + 50;
+  guardar();
+}
+
+function comprar(){
+  if(saldo >= 12){
+    saldo -= 12;
+
+    let codigo = "BUS-" + Date.now();
+    qrActivo = codigo;
+    expirado = false;
+
+    QRCode.toCanvas(document.getElementById("qr"), codigo);
+
+    document.getElementById("estadoQR").innerText = "QR activo (30s)";
+
+    setTimeout(()=>{
+      expirado = true;
+      document.getElementById("estadoQR").innerText = "QR expirado";
+    },30000);
+
+    historial.push(codigo);
+    guardar();
+
+  } else {
+    alert("Sin saldo");
+  }
+}
+
+function guardar(){
+  localStorage.setItem("saldo", saldo);
+  localStorage.setItem("historial", JSON.stringify(historial));
+  document.getElementById("saldo").innerText = saldo;
+  actualizarHistorial();
+}
+
+function actualizarHistorial(){
+  let lista = document.getElementById("historial");
+  lista.innerHTML = "";
+  historial.forEach(item=>{
+    let li = document.createElement("li");
+    li.textContent = item;
+    lista.appendChild(li);
+  });
+}
+
+function activarChofer(){
+  const scanner = new Html5Qrcode("reader");
+
+  scanner.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: 200 },
+    qr=>{
+      if(qr === qrActivo && !expirado){
+        alert("✅ Acceso permitido");
+      } else {
+        alert("❌ Acceso denegado");
+      }
+    }
+  );
+}
+</script>
+
+</body>
+</html>
